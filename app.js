@@ -137,6 +137,7 @@ function backup() {
   return h('div', { class: 'backup' },
     h('button', { onclick: exportData }, 'Sauvegarder ma liste'),
     h('button', { onclick: () => $('import').click() }, 'Restaurer'),
+    h('a', { href: 'privacy-policy.html' }, 'Confidentialité'),
     h('input', { id: 'import', type: 'file', accept: 'application/json,.json', hidden: true, onchange: importData }));
 }
 function exportData() {
