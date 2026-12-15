@@ -117,7 +117,6 @@ function listView() {
         h('button', { class: 'primary', onclick: () => openSheet() }, 'Ajouter une tâche')),
       backup());
   }
-  const planned = open.filter(t => t.planned === S.day).length;
   const groups = L.byCategory(S.data, open).map(({ cat, tasks }) =>
     h('section', { class: 'group' },
       h('h2', {}, dot(cat.color), cat.name),
@@ -128,8 +127,7 @@ function listView() {
   return h('div', { class: 'list' }, head,
     h('p', { class: 'hint' }, "Touche le rond pour prévoir une tâche aujourd'hui."),
     h('div', { class: 'groups' }, groups),
-    backup(),
-    planned ? h('div', { class: 'bar' }, h('span', {}, `${plural(planned, 'tâche')} prévue${planned > 1 ? 's' : ''} aujourd'hui`), h('button', { onclick: () => go('today') }, 'Voir')) : null);
+    backup());
 }
 
 // ---------- Backup (data lives only on this device) ----------
