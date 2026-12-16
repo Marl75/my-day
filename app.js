@@ -12,7 +12,7 @@ const ICONS = {
   sun: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4'
 };
 
-// day: today's date; sel: the day shown in Aujourd'hui (today or a later day).
+// day: today's date; sel: the chosen day (today or later), shown in Aujourd'hui and planned from Ma liste.
 const S = { tab: 'today', day: L.today(), sel: null, data: null, pop: null };
 
 // ---------- Storage ----------
@@ -131,13 +131,14 @@ function todayView() {
 function laterView() {
   const tasks = L.dayTasks(S.data, S.sel), n = tasks.length;
   const head = [dayStrip(), h('p', { class: 'date center' }, longDate(S.sel)), h('h1', { class: 'sr-only' }, 'Prévu ' + dayPhrase(S.sel))];
-  const add = h('button', { class: 'link', onclick: () => openSheet(null, S.sel) }, '+ Nouvelle tâche pour ce jour');
+  const add = [h('button', { class: 'link', onclick: () => go('list') }, '+ Prévoir depuis ma liste'),
+    h('button', { class: 'link', onclick: () => openSheet(null, S.sel) }, '+ Nouvelle tâche pour ce jour')];
   if (!n) {
     return h('div', { class: 'today' }, head,
       h('div', { class: 'empty' },
         h('p', {}, h('strong', {}, 'Rien de prévu ce jour-là'), 'Dans ta liste, touche une tâche et choisis ce jour dans « Quand ? ».'),
         h('button', { class: 'primary', onclick: () => go('list') }, 'Ouvrir ma liste')),
-      add);
+      add[1]);
   }
   const groups = L.byCategory(S.data, tasks).map(({ cat, tasks }) =>
     h('section', { class: 'group' },
@@ -149,17 +150,17 @@ function laterView() {
     h('div', { class: 'groups' }, groups), add);
 }
 
-// The planning pill of Ma liste (not a tick, so it never reads as "done"):
-// "+" plans for today, "Auj." unplans, a later day opens the task to change it.
+// The planning pill of Ma liste (not a tick, so it never reads as "done"), for the chosen day S.sel:
+// "+" plans it for that day, the filled pill unplans it, another day opens the task to change it.
 function planPill(t) {
-  const pop = S.pop === t.id ? ' pop' : '';
+  const pop = S.pop === t.id ? ' pop' : '', target = S.sel;
   if (!t.planned) {
-    return h('button', { class: 'plan' + pop, 'aria-pressed': 'false', 'aria-label': "Prévoir aujourd'hui : " + t.title, onclick: () => { S.pop = t.id; change(() => L.setPlanned(S.data, t.id, S.day, S.day)); } },
+    return h('button', { class: 'plan' + pop, 'aria-pressed': 'false', 'aria-label': `Prévoir ${dayPhrase(target)} : ${t.title}`, onclick: () => { S.pop = t.id; change(() => L.setPlanned(S.data, t.id, target, S.day)); } },
       h('span', {}, svg(ICONS.add)));
   }
-  if (t.planned === S.day) {
-    return h('button', { class: 'plan on' + pop, 'aria-pressed': 'true', 'aria-label': "Retirer d'aujourd'hui : " + t.title, onclick: () => change(() => L.setPlanned(S.data, t.id, null, S.day)) },
-      h('span', {}, svg(ICONS.sun), 'Auj.'));
+  if (t.planned === target) {
+    return h('button', { class: 'plan on' + pop, 'aria-pressed': 'true', 'aria-label': `Retirer de ${target === S.day ? "aujourd'hui" : dayPhrase(target)} : ${t.title}`, onclick: () => change(() => L.setPlanned(S.data, t.id, null, S.day)) },
+      h('span', {}, svg(ICONS.sun), shortDay(target)));
   }
   return h('button', { class: 'plan later', 'aria-label': `Prévue ${dayPhrase(t.planned)}, changer le jour : ${t.title}`, onclick: () => openSheet(t) },
     h('span', {}, shortDay(t.planned)));
@@ -182,8 +183,11 @@ function listView() {
         h('div', { class: 'row' },
           h('button', { class: 'edit', 'aria-label': 'Modifier : ' + t.title, onclick: () => openSheet(t) }, t.title),
           planPill(t))))));
-  return h('div', { class: 'list' }, head,
-    h('p', { class: 'hint' }, "Touche + pour la faire aujourd'hui, ou la tâche pour choisir un autre jour."),
+  const target = S.sel === S.day ? null
+    : h('div', { class: 'target' }, h('span', {}, 'Tu prévois pour ', h('strong', {}, dayPhrase(S.sel))),
+      h('button', { class: 'link', onclick: () => { S.sel = S.day; render(); } }, "Revenir à aujourd'hui"));
+  return h('div', { class: 'list' }, head, target,
+    h('p', { class: 'hint' }, `Touche + pour la faire ${dayPhrase(S.sel)}, ou la tâche pour choisir un autre jour.`),
     h('div', { class: 'groups' }, groups),
     backup());
 }
@@ -278,9 +282,9 @@ function render() {
   S.pop = null;
   const tab = (id, label, icon, onclick) => h('button', { 'aria-current': S.tab === id ? 'page' : null, onclick }, svg(icon), label);
   $('nav').replaceChildren(
-    tab('today', "Aujourd'hui", ICONS.today, () => { S.sel = S.day; go('today'); }),
+    tab('today', "Aujourd'hui", ICONS.today, () => go('today')),
     tab('list', 'Ma liste', ICONS.list, () => go('list')),
-    tab('add', 'Ajouter', ICONS.add, () => openSheet(null, S.tab === 'today' && S.sel !== S.day ? S.sel : null)));
+    tab('add', 'Ajouter', ICONS.add, () => openSheet(null, S.sel !== S.day ? S.sel : null)));
 }
 
 // A new day while the app stays open: unfinished tasks go back to the list.

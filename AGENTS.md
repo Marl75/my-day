@@ -10,7 +10,7 @@ Shared context (stack A, shipping, security, quality bar): see `~/brain/skills/p
 - French only (no i18n).
 - Demo mode `?demo`: `Logic.demoState`, nothing saved.
 - A task is planned for a day (`planned`), done on a day (`done`). On a new day, `Logic.rollOver` sends unfinished planned tasks back to the list.
-- Tasks can be planned for today or a later day (`Logic.setPlanned`, never in the past); the app offers the next 7 days. In Ma liste the planning marker is a pill (`+`, `Auj.`, `Ven. 18`), never a tick: the round tick only means done, in Aujourd'hui.
+- Tasks can be planned for today or a later day (`Logic.setPlanned`, never in the past); the app offers the next 7 days. Ma liste plans for the day chosen in Aujourd'hui (`S.sel`, with a banner when it is not today). Its planning marker is a pill (`+`, `Auj.`, `Ven. 18`), never a tick: the round tick only means done, in Aujourd'hui.
 - User text is never inserted with `innerHTML`.
 
 ## Design tokens ("L'anneau")
