@@ -14,7 +14,7 @@ Shared context (stack A, shipping, security, quality bar): see `~/brain/skills/p
 
 ## Design tokens ("L'anneau")
 
-Background `#F6F7F9`, cards `#FFFFFF`, text `#14181F`, muted `#5F6672`, accent `#1E9E6A`. Font Manrope. Radius 20 px (cards), 16 px (buttons). Signature: the progress ring of the day. Icon: yellow 3D check on green (`icons/icon.svg`). Category colours: `Logic.COLORS`.
+Background `#F6F7F9`, cards `#FFFFFF`, text `#14181F`, muted `#5F6672`, accent `#1E9E6A`. Font Manrope. Radius 20 px (cards), 16 px (buttons). Signature: the progress ring of the day. Icon: gold 3D check on dark green (`icons/icon.svg`). Category colours: `Logic.COLORS`.
 
 ## Checks
 

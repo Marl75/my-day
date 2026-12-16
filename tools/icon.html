@@ -2,7 +2,7 @@
 <!-- Renders the app icon for PNG export with headless Chrome: see tools/export-icons.sh.
      #maskable: full-bleed background, check scaled into the safe zone. #square: full-bleed (Apple touch icon). Default: rounded corners. -->
 <html><head><style>html,body{margin:0;background:transparent}svg{display:block;width:100vw;height:100vh}</style></head>
-<body><svg viewBox="0 0 512 512"><rect id="bg" width="512" height="512" rx="112" fill="#1E9E6A"/><g id="check"><path d="M144 284l85 85 177-195" fill="none" stroke="#0B5C3C" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/><path d="M130 266l85 85 177-195" fill="none" stroke="#FFC94D" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/><path d="M201 335l177-195" fill="none" stroke="#FFE09A" stroke-width="22" stroke-linecap="round"/></g></svg>
+<body><svg viewBox="0 0 512 512"><rect id="bg" width="512" height="512" rx="112" fill="#0F5C45"/><g id="check"><path d="M144 284l85 85 177-195" fill="none" stroke="#07382A" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/><path d="M130 266l85 85 177-195" fill="none" stroke="#E0A526" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/><path d="M201 335l177-195" fill="none" stroke="#F9D27A" stroke-width="22" stroke-linecap="round"/></g></svg>
 <script>
 const mode = location.hash.slice(1);
 if (mode === 'maskable' || mode === 'square') document.getElementById('bg').setAttribute('rx', 0);
