@@ -60,16 +60,37 @@ h1 { margin: 0; font-size: 30px; font-weight: 800; }
 .edit { all: unset; flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; padding: 14px 0; cursor: pointer; }
 .edit:focus-visible { outline: 3px solid var(--accent); }
 
-/* Round toggles (plan for today / done) */
+/* Round "done" tick of Aujourd'hui */
 .tick { flex: none; width: 44px; height: 44px; border: 0; background: none; display: flex; align-items: center; justify-content: center; padding: 0; }
 .tick span { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #C9CED6; display: flex; align-items: center; justify-content: center; transition: background .2s, border-color .2s, transform .2s; }
 .tick svg { width: 15px; height: 15px; stroke: #fff; stroke-width: 3.2; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 .tick[aria-pressed="true"] span { background: var(--accent); border-color: var(--accent); }
 .tick[aria-pressed="true"] svg { opacity: 1; }
-.tick.pop span { animation: pop .35s ease; }
+.tick.pop span, .plan.pop span { animation: pop .35s ease; }
 @keyframes pop { 50% { transform: scale(1.25); } }
 .today .row { gap: 6px; }
 .today .card { padding: 2px 16px 2px 8px; }
+
+/* Planning pill of Ma liste: "+", "☀ Auj." or a later day */
+.plan { flex: none; min-width: 44px; height: 44px; border: 0; background: none; display: flex; align-items: center; justify-content: flex-end; padding: 0 4px 0 0; }
+.plan span { min-width: 30px; height: 30px; border-radius: 99px; border: 1.5px dashed #B5BCC6; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 800; white-space: nowrap; transition: background .2s, color .2s; }
+.plan svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.plan.on span { padding: 0 10px 0 8px; border: 0; background: var(--accent); color: #fff; }
+.plan.on svg { stroke: #fff; }
+.plan.later span { padding: 0 10px; border: 0; background: var(--accent-soft); color: #146C49; }
+
+/* Day strip of Aujourd'hui: today and the next 6 days */
+.days { display: flex; gap: 4px; margin-bottom: 18px; }
+.day { flex: 1; min-width: 0; min-height: 64px; padding: 6px 0; border: 0; border-radius: 14px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.day small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.day b { font-size: 17px; font-weight: 800; }
+.day i { width: 5px; height: 5px; margin-top: 2px; border-radius: 50%; background: transparent; }
+.day i.on { background: var(--accent); }
+.day[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.day[aria-pressed="true"] small { color: #C9CED6; }
+.day[aria-pressed="true"] i.on { background: #2BC184; }
+.later .card { padding: 2px 16px; }
+.hint.center { text-align: center; margin-top: 10px; }
 
 /* Empty states and links */
 .empty { margin-top: 28px; text-align: center; background: var(--card); border-radius: var(--radius); padding: 28px 24px; }
@@ -102,8 +123,6 @@ dialog input[type="text"] { margin-top: 6px; min-height: 54px; padding: 0 14px; 
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
 .chip.new { border-style: dashed; border-color: #C2C7CF; color: var(--muted); }
 .chip.new[aria-pressed="true"] { border-style: solid; border-color: var(--ink); color: #fff; }
-.switch { margin-top: 22px; display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; border-radius: 14px; background: var(--bg); font-size: 16px; font-weight: 600; color: var(--ink); }
-.switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .actions { display: flex; gap: 10px; margin-top: 22px; }
 .actions .primary { flex: 1; }
 .danger { min-height: 52px; padding: 0 18px; border: 1.5px solid #E3E6EB; border-radius: 16px; background: #fff; color: #B42318; font-size: 15px; font-weight: 700; }

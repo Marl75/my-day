@@ -5,6 +5,9 @@ const D1 = '2026-12-15', D2 = '2026-12-16';
 
 // Calendar day of the device.
 a.equal(L.today(new Date(2026, 11, 5, 23, 59)), '2026-12-05');
+a.equal(L.addDays('2026-12-31', 1), '2027-01-01');
+a.equal(L.addDays('2026-03-28', 2), '2026-03-30');
+a.deepEqual(L.nextDays(D1, 3), [D1, D2, '2026-12-17']);
 
 // Default categories.
 let s = L.emptyState();
@@ -15,19 +18,30 @@ const t1 = L.addTask(s, { title: '  Répondre à Julie ', cat: 'c1' }, D1);
 a.equal(t1.title, 'Répondre à Julie'); a.equal(t1.planned, null);
 a.equal(L.addTask(s, { title: '   ', cat: 'c1' }, D1), null);
 a.equal(L.addTask(s, { title: 'X', cat: 'nope' }, D1), null);
-const t2 = L.addTask(s, { title: 'Dentiste', cat: 'c4', planToday: true }, D1);
+const t2 = L.addTask(s, { title: 'Dentiste', cat: 'c4', planned: D1 }, D1);
 a.equal(t2.planned, D1);
+a.equal(L.addTask(s, { title: 'Hier', cat: 'c1', planned: '2026-12-14' }, D1), null, 'no planning in the past');
 
 // Planning from the list.
-a(L.togglePlanned(s, t1.id, D1)); a.equal(t1.planned, D1);
+a(L.setPlanned(s, t1.id, D1, D1)); a.equal(t1.planned, D1);
 a.deepEqual(L.progress(s, D1), { done: 0, total: 2 });
 
 // Ticking off; a done task leaves the list but stays in the day.
 a(L.toggleDone(s, t1.id, D1));
 a.deepEqual(L.progress(s, D1), { done: 1, total: 2 });
 a.equal(L.openTasks(s).length, 1);
-a(!L.togglePlanned(s, t1.id, D1), 'a done task cannot be unplanned');
+a(!L.setPlanned(s, t1.id, null, D1), 'a done task cannot be unplanned');
 L.toggleDone(s, t1.id, D1); a.equal(t1.done, null); L.toggleDone(s, t1.id, D1);
+
+// Planning ahead: a later day keeps out of today, never in the past.
+const t3 = L.addTask(s, { title: 'Passeport', cat: 'c3', planned: D2 }, D1);
+a.deepEqual(L.dayTasks(s, D2).map(t => t.id), [t3.id]);
+a.deepEqual(L.progress(s, D1), { done: 1, total: 2 });
+a(!L.setPlanned(s, t3.id, '2026-12-01', D1)); a.equal(t3.planned, D2);
+a(!L.setPlanned(s, t3.id, 'demain', D1));
+a(L.setPlanned(s, t3.id, '2026-12-20', D1)); a.equal(t3.planned, '2026-12-20');
+a(L.setPlanned(s, t3.id, D2, D1));
+a(!L.setPlanned(s, t1.id, D2, D1), 'a done task keeps its day');
 
 // Grouping by category, in category order, without empty ones.
 const groups = L.byCategory(s, L.dayTasks(s, D1));
@@ -36,6 +50,9 @@ a.deepEqual(groups.map(g => g.cat.name), ['Boulot', 'Perso']);
 // Next day: unfinished planned tasks go back to the list, done ones stay in their day.
 a(L.rollOver(s, D2));
 a.equal(t2.planned, null); a.equal(t1.planned, D1);
+a.equal(t3.planned, D2, 'a task planned for the new day stays');
+a.deepEqual(L.progress(s, D2), { done: 0, total: 1 });
+L.setPlanned(s, t3.id, null, D2);
 a.deepEqual(L.progress(s, D2), { done: 0, total: 0 });
 a(!L.rollOver(s, D2));
 

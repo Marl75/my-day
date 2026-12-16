@@ -8,6 +8,15 @@ const Logic = (() => {
   const pad = n => String(n).padStart(2, '0');
   // The device's own calendar day, as YYYY-MM-DD.
   const today = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // Adds n days to a YYYY-MM-DD day (local calendar, so DST-safe).
+  function addDays(day, n) {
+    const [y, m, d] = day.split('-').map(Number);
+    return today(new Date(y, m - 1, d + n));
+  }
+  // Today and the following days: the days that can be planned.
+  const nextDays = (day, n = 7) => Array.from({ length: n }, (_, i) => addDays(day, i));
+  // A plannable day: null (not planned) or today or later.
+  const okDay = (planned, day) => planned == null || (DAY.test(planned) && planned >= day);
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   function emptyState() {
@@ -24,10 +33,11 @@ const Logic = (() => {
     return cat;
   }
 
-  function addTask(state, { title, cat, planToday }, day) {
+  // planned: the day to do it (today or later), or null to keep it in the list.
+  function addTask(state, { title, cat, planned = null }, day) {
     const clean = String(title || '').trim().slice(0, MAX_TITLE);
-    if (!clean || !state.cats.some(c => c.id === cat)) return null;
-    const task = { id: newId(), title: clean, cat, created: day, planned: planToday ? day : null, done: null };
+    if (!clean || !state.cats.some(c => c.id === cat) || !okDay(planned, day)) return null;
+    const task = { id: newId(), title: clean, cat, created: day, planned, done: null };
     state.tasks.push(task);
     return task;
   }
@@ -47,11 +57,11 @@ const Logic = (() => {
     return state.tasks.length < before;
   }
 
-  // Plan or unplan a task for today (from Ma liste).
-  function togglePlanned(state, id, day) {
+  // Plan an open task for a given day (today or later), or unplan it with null.
+  function setPlanned(state, id, planned, day) {
     const t = find(state, id);
-    if (!t || t.done) return false;
-    t.planned = t.planned === day ? null : day;
+    if (!t || t.done || !okDay(planned, day)) return false;
+    t.planned = planned;
     return true;
   }
 
@@ -65,6 +75,7 @@ const Logic = (() => {
   }
 
   // A new day: tasks planned on an earlier day and not done go back to the list.
+  // Tasks planned for later days keep their day.
   function rollOver(state, day) {
     let changed = false;
     for (const t of state.tasks) if (t.planned && t.planned < day && !t.done) { t.planned = null; changed = true; }
@@ -113,18 +124,18 @@ const Logic = (() => {
   // Sample data for demo mode (?demo).
   function demoState(day) {
     const s = emptyState();
-    const add = (title, cat, planned, done) => s.tasks.push({ id: newId(), title, cat, created: day, planned: planned ? day : null, done: done ? day : null });
-    add('Répondre au mail de Julie', 'c1', true);
-    add('Préparer la présentation', 'c1');
+    const add = (title, cat, inDays, done) => s.tasks.push({ id: newId(), title, cat, created: day, planned: inDays == null ? null : addDays(day, inDays), done: done ? day : null });
+    add('Répondre au mail de Julie', 'c1', 0);
+    add('Préparer la présentation', 'c1', 1);
     add('Mettre à jour le tableau de suivi', 'c1');
-    add('Arroser les plantes', 'c2', true, true);
+    add('Arroser les plantes', 'c2', 0, true);
     add('Réparer la lampe du salon', 'c2');
     add('Déclarer les impôts', 'c3');
-    add('Renouveler le passeport', 'c3');
-    add('Prendre RDV chez le dentiste', 'c4', true);
+    add('Renouveler le passeport', 'c3', 3);
+    add('Prendre RDV chez le dentiste', 'c4', 0);
     return s;
   }
 
-  return { COLORS, today, emptyState, addCategory, addTask, editTask, removeTask, togglePlanned, toggleDone, rollOver, openTasks, dayTasks, progress, byCategory, clean, demoState };
+  return { COLORS, today, addDays, nextDays, emptyState, addCategory, addTask, editTask, removeTask, setPlanned, toggleDone, rollOver, openTasks, dayTasks, progress, byCategory, clean, demoState };
 })();
 if (typeof module !== 'undefined') module.exports = Logic;

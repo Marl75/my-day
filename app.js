@@ -8,10 +8,12 @@ const ICONS = {
   today: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   add: 'M12 5v14M5 12h14',
-  check: 'M5 12.5l4.5 4.5L19 7'
+  check: 'M5 12.5l4.5 4.5L19 7',
+  sun: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4'
 };
 
-const S = { tab: 'today', day: L.today(), data: null, pop: null };
+// day: today's date; sel: the day shown in Aujourd'hui (today or a later day).
+const S = { tab: 'today', day: L.today(), sel: null, data: null, pop: null };
 
 // ---------- Storage ----------
 function load() {
@@ -50,11 +52,17 @@ function svg(path) {
 const dot = color => h('span', { class: 'dot', color });
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-function longDate(day) {
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function fmt(day, opts) {
   const [y, m, d] = day.split('-').map(Number);
-  const s = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(y, m - 1, d));
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return new Intl.DateTimeFormat('fr-FR', opts).format(new Date(y, m - 1, d));
 }
+const longDate = day => cap(fmt(day, { weekday: 'long', day: 'numeric', month: 'long' }));
+const tomorrow = () => L.addDays(S.day, 1);
+// "Auj.", "Dem." or "Ven. 18": the day on a pill.
+const shortDay = day => day === S.day ? 'Auj.' : day === tomorrow() ? 'Dem.' : cap(fmt(day, { weekday: 'short', day: 'numeric' }));
+// "aujourd'hui", "demain" or "vendredi 18 décembre": the day in a sentence.
+const dayPhrase = day => day === S.day ? "aujourd'hui" : day === tomorrow() ? 'demain' : fmt(day, { weekday: 'long', day: 'numeric', month: 'long' });
 
 function toast(text, action) {
   const t = $('toast');
@@ -64,7 +72,7 @@ function toast(text, action) {
   toast.timer = setTimeout(() => (t.hidden = true), action ? 5000 : 2800);
 }
 
-// A round toggle: "plan for today" in Ma liste, "done" in Aujourd'hui.
+// The round "done" tick of Aujourd'hui.
 function tick(pressed, label, onToggle, id) {
   const b = h('button', { class: 'tick' + (S.pop === id ? ' pop' : ''), 'aria-pressed': String(pressed), 'aria-label': label, onclick: () => { S.pop = pressed ? null : id; onToggle(); } },
     h('span', {}, svg(ICONS.check)));
@@ -86,9 +94,21 @@ function ring(done, total) {
     s, h('div', { class: 'label' }, h('strong', {}, `${done}/${total}`), h('span', {}, allDone ? 'journée bouclée' : "aujourd'hui")));
 }
 
+// Today and the next 6 days; a dot marks a day with tasks still to do.
+function dayStrip() {
+  return h('div', { class: 'days', role: 'group', 'aria-label': 'Jour affiché' }, L.nextDays(S.day).map(day => {
+    const left = L.dayTasks(S.data, day).filter(t => !t.done).length;
+    return h('button', { class: 'day', 'aria-pressed': String(day === S.sel), 'aria-label': longDate(day) + (left ? ` : ${plural(left, 'tâche')} à faire` : ''), onclick: () => { S.sel = day; render(); } },
+      h('small', {}, day === S.day ? 'Auj.' : day === tomorrow() ? 'Dem.' : cap(fmt(day, { weekday: 'short' }))),
+      h('b', {}, fmt(day, { day: 'numeric' })),
+      h('i', { class: left ? 'on' : null }));
+  }));
+}
+
 function todayView() {
+  if (S.sel !== S.day) return laterView();
   const { done, total } = L.progress(S.data, S.day);
-  const head = [h('p', { class: 'date center' }, longDate(S.day)), h('h1', { class: 'sr-only' }, "Aujourd'hui")];
+  const head = [dayStrip(), h('p', { class: 'date center' }, longDate(S.day)), h('h1', { class: 'sr-only' }, "Aujourd'hui")];
   if (!total) {
     return h('div', { class: 'today' }, head,
       h('div', { class: 'empty' },
@@ -107,6 +127,44 @@ function todayView() {
     h('button', { class: 'link', onclick: () => go('list') }, '+ Prévoir une tâche de plus'));
 }
 
+// A later day: what is planned, nothing to tick yet. Touch a task to change its day.
+function laterView() {
+  const tasks = L.dayTasks(S.data, S.sel), n = tasks.length;
+  const head = [dayStrip(), h('p', { class: 'date center' }, longDate(S.sel)), h('h1', { class: 'sr-only' }, 'Prévu ' + dayPhrase(S.sel))];
+  const add = h('button', { class: 'link', onclick: () => openSheet(null, S.sel) }, '+ Nouvelle tâche pour ce jour');
+  if (!n) {
+    return h('div', { class: 'today' }, head,
+      h('div', { class: 'empty' },
+        h('p', {}, h('strong', {}, 'Rien de prévu ce jour-là'), 'Dans ta liste, touche une tâche et choisis ce jour dans « Quand ? ».'),
+        h('button', { class: 'primary', onclick: () => go('list') }, 'Ouvrir ma liste')),
+      add);
+  }
+  const groups = L.byCategory(S.data, tasks).map(({ cat, tasks }) =>
+    h('section', { class: 'group' },
+      h('h2', {}, dot(cat.color), cat.name),
+      h('div', { class: 'card' }, tasks.map(t =>
+        h('div', { class: 'row' }, h('button', { class: 'edit', 'aria-label': 'Modifier : ' + t.title, onclick: () => openSheet(t) }, t.title))))));
+  return h('div', { class: 'today later' }, head,
+    h('p', { class: 'hint center' }, `${n} tâche${n > 1 ? 's' : ''} prévue${n > 1 ? 's' : ''}. Touche une tâche pour changer son jour.`),
+    h('div', { class: 'groups' }, groups), add);
+}
+
+// The planning pill of Ma liste (not a tick, so it never reads as "done"):
+// "+" plans for today, "Auj." unplans, a later day opens the task to change it.
+function planPill(t) {
+  const pop = S.pop === t.id ? ' pop' : '';
+  if (!t.planned) {
+    return h('button', { class: 'plan' + pop, 'aria-pressed': 'false', 'aria-label': "Prévoir aujourd'hui : " + t.title, onclick: () => { S.pop = t.id; change(() => L.setPlanned(S.data, t.id, S.day, S.day)); } },
+      h('span', {}, svg(ICONS.add)));
+  }
+  if (t.planned === S.day) {
+    return h('button', { class: 'plan on' + pop, 'aria-pressed': 'true', 'aria-label': "Retirer d'aujourd'hui : " + t.title, onclick: () => change(() => L.setPlanned(S.data, t.id, null, S.day)) },
+      h('span', {}, svg(ICONS.sun), 'Auj.'));
+  }
+  return h('button', { class: 'plan later', 'aria-label': `Prévue ${dayPhrase(t.planned)}, changer le jour : ${t.title}`, onclick: () => openSheet(t) },
+    h('span', {}, shortDay(t.planned)));
+}
+
 function listView() {
   const open = L.openTasks(S.data);
   const head = [h('h1', {}, 'Ma liste')];
@@ -123,9 +181,9 @@ function listView() {
       h('div', { class: 'card' }, tasks.map(t =>
         h('div', { class: 'row' },
           h('button', { class: 'edit', 'aria-label': 'Modifier : ' + t.title, onclick: () => openSheet(t) }, t.title),
-          tick(t.planned === S.day, (t.planned === S.day ? "Retirer d'aujourd'hui : " : "Prévoir aujourd'hui : ") + t.title, () => change(() => L.togglePlanned(S.data, t.id, S.day)), t.id))))));
+          planPill(t))))));
   return h('div', { class: 'list' }, head,
-    h('p', { class: 'hint' }, "Touche le rond pour prévoir une tâche aujourd'hui."),
+    h('p', { class: 'hint' }, "Touche + pour la faire aujourd'hui, ou la tâche pour choisir un autre jour."),
     h('div', { class: 'groups' }, groups),
     backup());
 }
@@ -157,7 +215,8 @@ async function importData(e) {
 }
 
 // ---------- Add / edit sheet ----------
-function openSheet(task) {
+// task: the task to edit, or none to add one. day: the day to preselect for a new task.
+function openSheet(task, day = null) {
   const sheet = $('sheet'), editing = !!task;
   let cat = task ? task.cat : (S.lastCat && S.data.cats.some(c => c.id === S.lastCat) ? S.lastCat : S.data.cats[0].id);
   const title = h('input', { id: 'task-title', type: 'text', required: true, maxlength: 200, autocomplete: 'off', enterkeyhint: 'done', value: task ? task.title : '' });
@@ -167,7 +226,15 @@ function openSheet(task) {
     ...S.data.cats.map(c => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(c.id === cat && newCat.hidden), onclick: () => { cat = c.id; newCat.hidden = true; drawChips(); } }, dot(c.color), c.name)),
     h('button', { type: 'button', class: 'chip new', 'aria-pressed': String(!newCat.hidden), onclick: () => { newCat.hidden = false; drawChips(); newCat.focus(); } }, '+ Nouvelle'));
   drawChips();
-  const today = h('input', { type: 'checkbox', id: 'plan-today' });
+  // "Quand ?": not planned yet, or one of the next 7 days.
+  let when = task ? task.planned : day;
+  const days = L.nextDays(S.day);
+  if (when && !days.includes(when)) days.push(when);
+  const whenChips = h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'when-label' });
+  const label = d => d === S.day ? "Aujourd'hui" : d === tomorrow() ? 'Demain' : shortDay(d);
+  const drawWhen = () => whenChips.replaceChildren(...[null, ...days].map(d =>
+    h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d === when), onclick: () => { when = d; drawWhen(); } }, d ? label(d) : 'Plus tard')));
+  drawWhen();
 
   function submit(e) {
     e.preventDefault();
@@ -175,11 +242,11 @@ function openSheet(task) {
     change(() => {
       if (!newCat.hidden && newCat.value.trim()) cat = L.addCategory(S.data, newCat.value).id;
       S.lastCat = cat;
-      if (editing) L.editTask(S.data, task.id, { title: title.value, cat });
-      else L.addTask(S.data, { title: title.value, cat, planToday: today.checked }, S.day);
+      if (editing) { L.editTask(S.data, task.id, { title: title.value, cat }); L.setPlanned(S.data, task.id, when, S.day); }
+      else L.addTask(S.data, { title: title.value, cat, planned: when }, S.day);
     });
     sheet.close();
-    if (!editing) toast(today.checked ? 'Ajoutée à ta journée.' : 'Ajoutée à ta liste.');
+    if (!editing) toast(!when ? 'Ajoutée à ta liste.' : when === S.day ? 'Ajoutée à ta journée.' : `Prévue pour ${dayPhrase(when)}.`);
   }
   function remove() {
     const snapshot = JSON.stringify(S.data);
@@ -193,7 +260,7 @@ function openSheet(task) {
     h('h2', { id: 'sheet-title' }, editing ? 'Modifier la tâche' : 'Nouvelle tâche'),
     h('label', { for: 'task-title' }, 'Quoi ?'), title,
     h('p', { class: 'field-label', id: 'cat-label' }, 'Catégorie'), chips, newCat,
-    editing ? null : h('label', { class: 'switch', for: 'plan-today' }, "La faire aujourd'hui", today),
+    h('p', { class: 'field-label', id: 'when-label' }, 'Quand ?'), whenChips,
     h('div', { class: 'actions' },
       editing ? h('button', { type: 'button', class: 'danger', onclick: remove }, 'Supprimer') : null,
       h('button', { type: 'submit', class: 'primary' }, editing ? 'Enregistrer' : 'Ajouter à ma liste'))));
@@ -211,9 +278,9 @@ function render() {
   S.pop = null;
   const tab = (id, label, icon, onclick) => h('button', { 'aria-current': S.tab === id ? 'page' : null, onclick }, svg(icon), label);
   $('nav').replaceChildren(
-    tab('today', "Aujourd'hui", ICONS.today, () => go('today')),
+    tab('today', "Aujourd'hui", ICONS.today, () => { S.sel = S.day; go('today'); }),
     tab('list', 'Ma liste', ICONS.list, () => go('list')),
-    tab('add', 'Ajouter', ICONS.add, () => openSheet()));
+    tab('add', 'Ajouter', ICONS.add, () => openSheet(null, S.tab === 'today' && S.sel !== S.day ? S.sel : null)));
 }
 
 // A new day while the app stays open: unfinished tasks go back to the list.
@@ -221,10 +288,12 @@ function checkDay() {
   const day = L.today();
   if (day === S.day) return;
   S.day = day;
+  if (S.sel < day) S.sel = day;
   if (L.rollOver(S.data, day)) save();
   render();
 }
 
+S.sel = S.day;
 S.data = load();
 if (L.rollOver(S.data, S.day)) save();
 $('demo').hidden = !DEMO;
